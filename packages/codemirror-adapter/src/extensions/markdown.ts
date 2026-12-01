@@ -1301,6 +1301,9 @@ export function createFishMarkMarkdownExtensions(
     EditorState.transactionFilter.of((transaction) => {
       if (readCompositionState(transaction.startState).active ||
           transaction.isUserEvent("input.type.compose")) return transaction;
+      const headingSpace = completeHeadingPrefixOnTyping(transaction, readStateSnapshot);
+      if (headingSpace !== null) return [transaction, headingSpace];
+
       const whitespaceInputSelection = createWhitespaceInputSelectionTransaction(transaction);
 
       if (whitespaceInputSelection) {
@@ -1640,6 +1643,31 @@ function resolveWhitespaceInputSelectionAnchor(
   }
 
   return null;
+}
+
+function completeHeadingPrefixOnTyping(
+  transaction: Transaction,
+  readStateSnapshot: (state: EditorState) => EditorDerivedSnapshot
+): TransactionSpec | null {
+  const state = transaction.startState;
+  const selection = state.selection;
+  if (!transaction.docChanged || transaction.annotation(Transaction.userEvent) !== "input.type" ||
+      state.readOnly || getMarkdownEditorViewMode(state) === "source" ||
+      selection.ranges.length !== 1 || !selection.main.empty) return null;
+
+  const offset = selection.main.head;
+  const line = state.doc.lineAt(offset);
+  if (offset !== line.to || !line.text.endsWith("#")) return null;
+
+  const insertion = readSinglePlainTextInsertion(transaction);
+  if (insertion?.from !== offset || !/^[^#\s][^\r\n]*$/u.test(insertion.text)) return null;
+
+  // Trust the parser's bare ATX marker, not hash characters in code or plain text.
+  const marker = headingMarkerAt(readStateSnapshot(state), offset);
+  if (marker?.to !== offset || !/^#{1,6}$/u.test(state.sliceDoc(marker.from, marker.to))) return null;
+
+  // Keep this in the original type transaction so the separator and text undo together.
+  return { changes: { from: offset, insert: " " }, sequential: true };
 }
 
 function createDetachedListBlankLineInsertTransaction(

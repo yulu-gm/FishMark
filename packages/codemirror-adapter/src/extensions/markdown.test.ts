@@ -32,6 +32,7 @@ const flushMicrotasks = async () => {
 
 type HarnessOptions = {
   source: string;
+  viewMode?: "source";
   onContentChange?: (doc: string) => void;
   onActiveBlockChange?: (blockType: string | null, anchor: number) => void;
   onBlockDecorationsBuilt?: () => void;
@@ -48,6 +49,7 @@ const createHarness = (options: HarnessOptions) => {
     state: EditorState.create({
       doc: options.source,
       extensions: [editorStructureObserver.of(options.structureObserver ?? {}), ...createFishMarkMarkdownExtensions({
+        viewMode: options.viewMode,
         onContentChange: options.onContentChange ?? vi.fn(),
         onActiveBlockChange: (state) => {
           options.onActiveBlockChange?.(state.activeKind, state.selection.anchor);
@@ -74,6 +76,40 @@ const createHarness = (options: HarnessOptions) => {
 };
 
 describe("createFishMarkMarkdownExtensions", () => {
+  it.each([["#", "Title"], ["##", "Title"], ["######", "标题"]])(
+    "completes a bare %s heading on text input with one undo step", (source, title) => {
+      const { view, destroy } = createHarness({ source });
+      const from = source.length;
+      view.dispatch({ selection: { anchor: from } });
+      view.dispatch({ changes: { from, insert: title }, selection: { anchor: from + title.length }, userEvent: "input.type" });
+      expect(view.state.doc.toString()).toBe(`${source} ${title}`);
+      expect(view.state.selection.main.head).toBe(from + title.length + 1);
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(redo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(`${source} ${title}`);
+      destroy();
+    }
+  );
+
+  it.each([
+    { source: "##", text: "#", expected: "###" },
+    { source: "##", text: " Title", expected: "## Title" },
+    { source: "#######", text: "Title", expected: "#######Title" },
+    { source: "```\n##", text: "Title", expected: "```\n##Title" },
+    { source: "    ##", text: "Title", expected: "    ##Title" },
+    { source: "##", text: "Title", event: "input.paste", expected: "##Title" },
+    { source: "##", text: "中文", event: "input.type.compose", expected: "##中文" },
+    { source: "##", text: "Title", viewMode: "source" as const, expected: "##Title" }
+  ])("leaves literal or non-typing input unchanged: $source → $expected", ({ source, text, event, viewMode, expected }) => {
+    const { view, destroy } = createHarness({ source, viewMode });
+    const from = source.length;
+    view.dispatch({ selection: { anchor: from } });
+    view.dispatch({ changes: { from, insert: text }, selection: { anchor: from + text.length }, userEvent: event ?? "input.type" });
+    expect(view.state.doc.toString()).toBe(expected);
+    destroy();
+  });
+
   it.each([
     { source: "`a`**b**", boundary: 3 },
     { source: "[a](url)**b**", boundary: 8 },

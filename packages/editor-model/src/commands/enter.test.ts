@@ -116,6 +116,22 @@ describe("planEnter", () => {
     expect(result.text).toBe("# Title\n\n");
   });
 
+  it.each([0, 3])("moves the whole ATX heading down from offset %i", (offset) => {
+    expect(applyPlan("## Title", offset)).toEqual({ text: "\n## Title", cursor: 4, kind: "heading-before" });
+  });
+
+  it("preserves the heading prefix and previous paragraph when inserting a line above", () => {
+    const source = "Intro\n  ###  **Title**";
+    const offset = source.indexOf("**");
+    expect(applyPlan(source, offset)).toMatchObject({
+      text: "Intro\n\n  ###  **Title**", cursor: offset + 1
+    });
+  });
+
+  it("still splits a heading at a caret inside its text", () => {
+    expect(applyPlan("## Title", 5)).toMatchObject({ text: "## Ti\ntle", cursor: 6 });
+  });
+
   it("continues an unordered list item with the same marker", () => {
     const source = "- one";
     const result = applyPlan(source, source.length);

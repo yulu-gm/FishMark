@@ -26,6 +26,7 @@ import { planCodeFenceEnter, planFenceDraftEnter } from "./code-fence";
 // recursive tree. No DOM class names, no source rescans, and no CodeMirror state are involved.
 export type EnterPlanKind =
   | "plain"
+  | "heading-before"
   | "heading-exit"
   | "list-continue"
   | "list-exit"
@@ -143,7 +144,20 @@ export function decideEnter(context: EditorSemanticContext): EnterDecision | nul
   }
 
   // 5. A heading never spans lines: Enter at its end starts a new paragraph after a blank line.
-  if (isKind(activeNode, "heading")) {
+  if (activeNode?.kind === "heading") {
+    const titleStart = activeNode.content.startOffset;
+    // At the visible start of an ATX heading, insert before its hidden prefix.
+    if (activeNode.markers.some((marker) => marker.kind === "heading") &&
+        titleStart < activeNode.content.endOffset &&
+        (offset === titleStart || offset === line.range.startOffset)) {
+      return paragraphBreakDecision(context, "heading-before", "edit", {
+        from: line.range.startOffset,
+        to: line.range.startOffset,
+        insert: "\n",
+        caret: titleStart + 1
+      });
+    }
+
     if (offset === line.contentEndOffset) {
       return paragraphBreak(context, line, offset, "heading-exit", "edit");
     }
