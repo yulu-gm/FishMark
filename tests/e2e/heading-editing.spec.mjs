@@ -51,5 +51,7 @@ test("Enter at the visible heading start moves the heading intact and supports u
   await expect(rows.last()).toHaveClass(/cm-active-heading-depth-2/);
   await page.keyboard.press(`${mod}+z`);
   await expect.poll(content).toBe(source);
+  await product.manualSave(page);
+  await product.expectSaved(source, page);
   await product.normalClose();
 });

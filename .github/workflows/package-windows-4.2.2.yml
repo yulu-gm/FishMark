@@ -1,4 +1,4 @@
-name: Package FishMark 4.2.1 (Windows)
+name: Package FishMark 4.2.2 (Windows)
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 30
 
     env:
-      FISHMARK_RELEASE_VERSION: '4.2.1'
+      FISHMARK_RELEASE_VERSION: '4.2.2'
       FISHMARK_RELEASE_DIR: release
 
     steps:
@@ -46,8 +46,8 @@ jobs:
       - name: Build Windows x64 installer
         run: npm run package:win
 
-      - name: Verify Windows list editing
-        run: npm run test:e2e -- list-backspace.spec.mjs
+      - name: Verify Windows heading and list editing
+        run: npm run test:e2e -- heading-editing.spec.mjs list-backspace.spec.mjs
 
       - name: Verify installer and update metadata
         shell: pwsh
@@ -91,10 +91,10 @@ jobs:
       - name: Upload verified release files
         uses: actions/upload-artifact@v4
         with:
-          name: fishmark-4.2.1-windows-x64-${{ github.sha }}
+          name: fishmark-4.2.2-windows-x64-${{ github.sha }}
           path: |
-            release/FishMark-Setup-4.2.1.exe
-            release/FishMark-Setup-4.2.1.exe.blockmap
+            release/FishMark-Setup-4.2.2.exe
+            release/FishMark-Setup-4.2.2.exe.blockmap
             release/latest.yml
           if-no-files-found: error
           retention-days: 7
